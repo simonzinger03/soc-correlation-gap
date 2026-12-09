@@ -1,0 +1,45 @@
+{
+  "seed": 42,
+  "params": {
+    "LARGE_BANK_EVENTS": 1000000,
+    "REGIONAL_EVENTS": 500,
+    "INCIDENT_RATE": 0.001,
+    "CORRELATION_THRESHOLD": 3,
+    "LARGE_BANK_LAMBDA": 8.0,
+    "REGIONAL_LAMBDA": 1.5
+  },
+  "large": {
+    "total_incidents": 1000,
+    "effective_incidents": 983,
+    "correlation_rate": 0.983,
+    "avg_events_per_incident": 7.925
+  },
+  "regional": {
+    "total_incidents": 300,
+    "effective_incidents": 63,
+    "correlation_rate": 0.21,
+    "avg_events_per_incident": 1.7633333333333334
+  },
+  "theoretical": {
+    "large_rate": 0.986246032255997,
+    "regional_rate": 0.19115316946194194,
+    "ratio": 5.159454248297755
+  },
+  "ci_95": {
+    "large": {
+      "p": 0.983,
+      "low": 0.9749878455841922,
+      "high": 0.9910121544158078,
+      "half_width": 0.008012154415807821
+    },
+    "regional": {
+      "p": 0.21,
+      "low": 0.16390958094309746,
+      "high": 0.25609041905690255,
+      "half_width": 0.04609041905690254
+    }
+  },
+  "flow_ratio": 2000.0,
+  "rate_ratio": 4.680952380952381,
+  "chart_path": "soc_correlation_gap.png"
+}

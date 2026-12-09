@@ -27,8 +27,14 @@ import matplotlib
 
 import matplotlib.font_manager as fm
 # DejaVu Sans имеет полную поддержку кириллицы
-fm.fontManager.addfont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')
-fm.fontManager.addfont('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
+for _font_path in ('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+                   '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'):
+    try:
+        fm.fontManager.addfont(_font_path)
+    except FileNotFoundError:
+        # На машинах без этого системного шрифта matplotlib использует
+        # встроенный DejaVu Sans (поставляется вместе с matplotlib).
+        pass
 
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -266,71 +272,75 @@ print('=' * 72)
 # ─────────────────────────────────────────────────────────────────────────────
 # График: доля инцидентов, достигающих порога корреляции
 # ─────────────────────────────────────────────────────────────────────────────
-out_dir = '/home/z/my-project/download'
+# Выходные файлы пишутся рядом со скриптом — воспроизводимо на любой машине.
+out_dir = os.path.dirname(os.path.abspath(__file__))
 os.makedirs(out_dir, exist_ok=True)
 chart_path = os.path.join(out_dir, 'soc_correlation_gap.png')
 
-fig, ax = plt.subplots(figsize=(9.5, 5.6), constrained_layout=True)
+fig, ax = plt.subplots(figsize=(12, 7.2), constrained_layout=True)
 
-short_labels = ['Крупный банк\n(1M событий/день)', 'Региональный\n(500 событий/день)']
+short_labels = ['Крупный банк\nλ=8.0 · 1M событий/день',
+                'Региональный\nλ=1.5 · 500 событий/день']
 values = [metrics_large['correlation_rate'], metrics_regional['correlation_rate']]
 theoretical = [theoretical_large_rate, theoretical_regional_rate]
 colors = [COLOR_EFFECTIVE, COLOR_INEFFECTIVE]
 
-bars = ax.bar(short_labels, values, color=colors, width=0.55,
-              edgecolor='white', linewidth=1.2)
+bars = ax.bar(short_labels, values, color=colors, width=0.5,
+              edgecolor='white', linewidth=1.5)
 
-# Подписи эмпирических значений над столбцами
-for bar, v in zip(bars, values):
-    ax.text(bar.get_x() + bar.get_width() / 2, v + 0.025,
-            f'{v:.1%}', ha='center', va='bottom',
-            fontsize=13, fontweight='bold',
+# Подписи эмпирических значений над столбцами — крупный шрифт + счёт инцидентов
+for bar, v, m in zip(bars, values, [metrics_large, metrics_regional]):
+    ax.text(bar.get_x() + bar.get_width() / 2, v + 0.035,
+            f'{v:.1%}\n({m["effective_incidents"]}/{m["total_incidents"]})',
+            ha='center', va='bottom', fontsize=15, fontweight='bold',
+            linespacing=1.35,
             color=COLOR_EFFECTIVE if v > 0.5 else COLOR_INEFFECTIVE)
 
-# Теоретические значения P(X≥3|λ) — горизонтальные пунктирные отметки на каждом столбце.
-# Показывают, насколько эмпирика совпадает с теорией: расхождение = выборочный шум.
+# Теоретические P(X≥3|λ) — горизонтальные пунктирные отметки на каждом столбце.
+# Подпись справа от столбца, на уровне теоретического значения.
 for bar, t in zip(bars, theoretical):
     x0 = bar.get_x()
     x1 = bar.get_x() + bar.get_width()
     ax.hlines(y=t, xmin=x0, xmax=x1,
-              colors='#242320', linestyles=(0, (3, 2)), linewidth=1.4)
-    ax.text(x1 + 0.02, t, f'теория {t:.1%}',
-            ha='left', va='center', fontsize=8.5,
+              colors='#242320', linestyles=(0, (4, 2)), linewidth=1.7)
+    ax.text(x1 + 0.04, t, f'теория {t:.1%}',
+            ha='left', va='center', fontsize=11.5,
             color='#242320', style='italic')
 
-# 95% ДИ для региональной выборки — errorbar на втором столбце
+# 95% ДИ для региональной выборки — errorbar на втором столбце.
+# Подпись вынесена ВЫШЕ errorbar, чтобы не накладываться на подпись «теория» (y≈0.19).
 bar_regional = bars[1]
 x_r = bar_regional.get_x() + bar_regional.get_width() / 2
 ax.errorbar(x_r, ci_regional['p'],
             yerr=ci_regional['half_width'],
-            fmt='none', ecolor='#242320', elinewidth=1.0, capsize=5, capthick=1.0)
-ax.text(x_r + 0.18, ci_regional['p'],
+            fmt='none', ecolor='#242320', elinewidth=1.4, capsize=7, capthick=1.4)
+ax.text(x_r + 0.22, ci_regional['high'] + 0.02,
         f'95% ДИ\n[{ci_regional["low"]:.1%}, {ci_regional["high"]:.1%}]',
-        ha='left', va='center', fontsize=8, color='#242320')
+        ha='left', va='bottom', fontsize=11.5, color='#242320', linespacing=1.35)
 
 # Порог достоверности — горизонтальная линия
-ax.axhline(y=0.5, color='#7d7a73', linestyle='--', linewidth=0.8, alpha=0.6)
-ax.text(-0.45, 0.515, 'порог 50% — «работоспособность»',
-        ha='left', va='bottom', fontsize=8.5, color='#7d7a73', style='italic')
+ax.axhline(y=0.5, color='#7d7a73', linestyle='--', linewidth=1.0, alpha=0.6)
+ax.text(-0.55, 0.515, 'порог 50% — работоспособность',
+        ha='left', va='bottom', fontsize=11.5, color='#7d7a73', style='italic')
 
 ax.set_title('Доля инцидентов, достигающих порога корреляции (≥3 события)',
-             fontsize=13, fontweight='bold', pad=12)
-ax.set_ylabel('Эффективность корреляции', fontsize=11)
-ax.set_xlabel('Масштаб организации', fontsize=11)
-ax.set_ylim(0, 1.12)
-ax.set_xlim(-0.55, 1.85)   # расширяем вправо для подписей «теория» и «95% ДИ»
+             fontsize=17, fontweight='bold', pad=14)
+ax.set_ylabel('Эффективность корреляции', fontsize=13)
+ax.set_xlabel('Масштаб организации', fontsize=13)
+ax.set_ylim(0, 1.15)
+ax.set_xlim(-0.6, 2.05)   # расширяем вправо для подписей «теория» и «95% ДИ»
 ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:.0%}'))
+ax.tick_params(labelsize=12, colors='#242320')
 
 # Очистка spines (charts.md): удалить верхнюю и правую
 ax.spines['top'].set_visible(False)
 ax.spines['right'].set_visible(False)
 ax.spines['left'].set_color('#c8c4ba')
 ax.spines['bottom'].set_color('#c8c4ba')
-ax.tick_params(colors='#242320')
 ax.grid(axis='y', linestyle='--', linewidth=0.5, alpha=0.3, color='#c8c4ba')
 ax.set_axisbelow(True)
 
-fig.savefig(chart_path, dpi=170)
+fig.savefig(chart_path, dpi=200)
 plt.close(fig)
 print(f"График сохранён: {chart_path}")
 
@@ -368,9 +378,9 @@ metrics_dump = {
     },
     'flow_ratio': flow_ratio,
     'rate_ratio': rate_ratio,
-    'chart_path': chart_path,
+    'chart_path': os.path.basename(chart_path),
 }
-metrics_path = '/home/z/my-project/scripts/soc_metrics.json'
+metrics_path = os.path.join(out_dir, 'soc_metrics.json')
 with open(metrics_path, 'w', encoding='utf-8') as f:
     json.dump(metrics_dump, f, ensure_ascii=False, indent=2)
 print(f"Метрики сохранены: {metrics_path}")
